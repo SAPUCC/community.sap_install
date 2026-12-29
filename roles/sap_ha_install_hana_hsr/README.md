@@ -14,6 +14,7 @@ The Ansible Role `sap_ha_install_hana_hsr` is used to configure and enable SAP H
 <!-- BEGIN Prerequisites -->
 ## Prerequisites
 Managed nodes:
+
 - Same Operating system version
 - SAP HANA is installed with same version on both nodes.
 <!-- END Prerequisites -->
@@ -25,6 +26,7 @@ Managed nodes:
 <!-- BEGIN Execution Recommended -->
 ### Recommended
 It is recommended to execute this role together with other roles in this collection, in the following order:
+
 1. [sap_general_preconfigure](https://github.com/sap-linuxlab/community.sap_install/tree/main/roles/sap_general_preconfigure)
 2. [sap_hana_preconfigure](https://github.com/sap-linuxlab/community.sap_install/tree/main/roles/sap_hana_preconfigure)
 3. [sap_install_media_detect](https://github.com/sap-linuxlab/community.sap_install/tree/main/roles/sap_install_media_detect)
@@ -58,11 +60,13 @@ It is recommended to execute this role together with other roles in this collect
             node_ip: "10.10.10.10"
             node_role: primary
             hana_site: DC01
+            node_hsr_ip: "192.168.10.10"  # optional
 
           - node_name: h01hana1
             node_ip: "10.10.10.11"
             node_role: secondary
             hana_site: DC02
+            node_hsr_ip: "192.168.10.11"  # optional
 
         sap_ha_install_hana_hsr_sid: H01
         sap_ha_install_hana_hsr_instance_number: "01"
@@ -129,6 +133,11 @@ This can be inherited from the variable `sap_hana_cluster_nodes`.
     Available options: `primary`, `secondary`.<br>
 - **hana_site**<br>
     A unique logical site name (e.g., DC01, EU-WEST) (String).<br>
+- **node_hsr_ip** (optional)<br>
+    IP address of the dedicated replication network interface (String).<br>
+    When set, configures `[system_replication_hostname_resolution]` in `global.ini`
+    to map each peer's hostname to its replication IP.<br>
+    It must be defined for all nodes or none.<br>
 
 Example:
 
@@ -138,18 +147,20 @@ sap_ha_install_hana_hsr_cluster_nodes:
     node_ip: '192.168.1.11'
     node_role: 'primary'
     hana_site: 'DC01'
+    node_hsr_ip: '10.0.0.11'
 
   - node_name: 'node02'
     node_ip: '192.168.1.12'
     node_role: 'secondary'
     hana_site: 'DC02'
+    node_hsr_ip: '10.0.0.12'
 ```
 
 ### sap_ha_install_hana_hsr_hdbuserstore_system_backup_user
 - _Type:_ `string`
 - _Default:_ `HDB_SYSTEMDB`
 
-The hdbuserstore key used for connecting to the SYSTEMDB for administrative tasks like backups.
+The hdbuserstore key used for connecting to the SYSTEMDB for administrative tasks like backups or updating the global.ini.
 
 ### sap_ha_install_hana_hsr_db_system_password
 - _Type:_ `string`
@@ -198,5 +209,52 @@ If not set, it defaults to `/usr/sap/<SID>/home`.
 If not specified, the default HANA backup location is used.</br>
 Required sub-directories (`SYSTEMDB` and `DB_<SID>`) will be created automatically within this path</br>
 The backup created will have a file prefix of `<SID>_PRE_HSR_<TIMESTAMP>`.</br>
+
+### sap_ha_install_hana_hsr_configure_firewall
+- _Type:_ `bool`
+- _Default:_ `False`
+
+Set this variable to `true` to configure the required firewall ports for SAP HANA System Replication.</br>
+What this configuration includes:<br>
+
+- Installation of the `firewalld` package and starting the service.
+- If `sap_ha_install_hana_hsr_firewall_ports` is undefined: A `firewalld` service definition is created with recommended ports.<br>
+  Note: `NN` refers to the SAP Instance Number defined in `sap_ha_install_hana_hsr_instance_number`.<br>
+
+| Ports | Protocol | Reason |
+| --- | --- | --- |
+| 30105 | TCP | Fixed port for SAP HANA System Replication (SR) and internal endpoint communication |
+| 30107 | TCP | Fixed port for SAP HANA System Replication (SR) and internal endpoint communication |
+| 30140 | TCP | Fixed port for SAP HANA System Replication (SR) and internal endpoint communication |
+| 4NN00-4NN99 | TCP | Range for SAP HANA System Replication (SR) and internal endpoint communication |
+
+- If `sap_ha_install_hana_hsr_firewall_ports` is defined: The specified ports are opened directly and no service definition is created.<br>
+
+**Important:** This does not include configuration of SAP HANA services or ports, because they are managed separately in the `sap_hana_install` role.<br>
+Managing configured Firewall:<br>
+
+- Setting this variable to `false` does not remove any existing firewall configuration.<br>
+- For ongoing firewall management, consider using the `community.sap_operations.sap_firewall` role or the `firewall` Linux System Role.</br>
+
+### sap_ha_install_hana_hsr_firewall_ports
+- _Type:_ `list`
+
+Optional list of firewall ports.<br>
+The specified ports are opened directly and no service definition is created.<br>
+
+### sap_ha_install_hana_hsr_firewall_zone
+- _Type:_ `string`
+
+Optional name of firewall zone where service or ports will be configured.<br>
+Default firewall zone, usually `public`, is used if this variable is undefined.
+
+### sap_ha_install_hana_hsr_listeninterface
+- _Type:_ `string`
+
+SAP HANA System Replication listen interface.<br>
+Controls which network interface HANA listens on for incoming replication connections.<br>
+Available values: `.internal`, `.global`.<br>
+When not set, listeninterface is not configured and HANA uses its default.<br>
+Setting `.internal` requires `node_hsr_ip` to be defined on all nodes.
 
 <!-- END Role Variables -->

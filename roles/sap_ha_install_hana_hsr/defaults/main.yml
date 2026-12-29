@@ -23,19 +23,26 @@ sap_ha_install_hana_hsr_instance_number: ''
 #   node_role: (string) Role of the node in the HSR setup. Valid options: 'primary', 'secondary'.
 #   hana_site: (string) A unique logical site name (e.g., DC01, EU-WEST).
 #
+# Optional key for dedicated replication network:
+#   node_hsr_ip: (string) IP address of the dedicated replication interface.
+#     When set, configures [system_replication_hostname_resolution] in global.ini
+#     to map each peer's hostname to its replication IP.
+#
 # Example:
 # sap_ha_install_hana_hsr_cluster_nodes:
 #   - node_name: "hana01"
 #     node_ip: "10.0.0.1"
 #     node_role: primary
 #     hana_site: DC01
+#     node_hsr_ip: "192.168.10.1"
 #   - node_name: "hana02"
 #     node_ip: "10.0.0.2"
 #     node_role: secondary
 #     hana_site: DC02
+#     node_hsr_ip: "192.168.10.2"
 sap_ha_install_hana_hsr_cluster_nodes: []
 
-# The hdbuserstore key used for connecting to the SYSTEMDB for administrative tasks like backups (String).
+# The hdbuserstore key used for connecting to the SYSTEMDB for administrative tasks like backups or updating the global.ini (String).
 sap_ha_install_hana_hsr_hdbuserstore_system_backup_user: HDB_SYSTEMDB
 
 # Password for the HANA 'SYSTEM' user (String).
@@ -72,3 +79,41 @@ sap_ha_install_hana_hsr_update_etchosts: true
 
 # Set to true to create a safety backup of the HANA database before configuring HSR (Boolean).
 sap_ha_install_hana_hsr_create_backup: true
+
+# Set this variable to `true` to configure the required firewall ports for SAP HANA System Replication.
+# What this configuration includes:
+# - Installation of the `firewalld` package and starting the service.
+# - If `sap_ha_install_hana_hsr_firewall_ports` is undefined: A `firewalld` service definition is created with recommended ports.
+#   Note: `NN` refers to the SAP Instance Number defined in `sap_ha_install_hana_hsr_instance_number`.
+#  | Ports | Protocol | Reason |
+#  | --- | --- | --- |
+#  | 30105 | TCP | Fixed port for SAP HANA System Replication (SR) and internal endpoint communication |
+#  | 30107 | TCP | Fixed port for SAP HANA System Replication (SR) and internal endpoint communication |
+#  | 30140 | TCP | Fixed port for SAP HANA System Replication (SR) and internal endpoint communication |
+#  | 4NN00-4NN99 | TCP | Range for SAP HANA System Replication (SR) and internal endpoint communication |
+# - If `sap_ha_install_hana_hsr_firewall_ports` is defined: The specified ports are opened directly and no service definition is created.
+# Important: This does not include configuration of SAP HANA services or ports, because they are managed separately in the `sap_hana_install` role.
+# Managing configured Firewall:
+# - Setting this variable to `false` does not remove any existing firewall configuration.
+# - For ongoing firewall management, consider using the `community.sap_operations.sap_firewall` role or the `firewall` Linux System Role.
+sap_ha_install_hana_hsr_configure_firewall: false
+
+# Optional list of firewall ports.
+# The specified ports are opened directly and no service definition is created.
+# Commented out example: Ports that are defined in service file.
+# sap_ha_install_hana_hsr_firewall_ports:
+#   # Fixed ports for SAP HANA System Replication (SR) and internal endpoint communication.
+#   - "30105/tcp"
+#   - "30107/tcp"
+#   - "30140/tcp"
+#   - "4{{ sap_ha_install_hana_hsr_instance_number }}00-4{{ sap_ha_install_hana_hsr_instance_number }}99/tcp"
+
+# Optional name of firewall zone where service or ports will be configured.
+# Default firewall zone, usually `public`, is used if this variable is undefined.
+# sap_ha_install_hana_hsr_firewall_zone: ''
+
+# Optional: SAP HANA System Replication listen interface (String).
+# Controls which network interface HANA listens on for incoming replication connections.
+# Available values: '.internal', '.global'.
+# When not set, listeninterface is not configured and HANA uses its default.
+# sap_ha_install_hana_hsr_listeninterface: ''

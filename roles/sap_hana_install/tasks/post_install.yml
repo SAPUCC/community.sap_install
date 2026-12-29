@@ -5,6 +5,7 @@
 - name: Block with tasks for new HANA Systems
   when:
     - not __sap_hana_install_fact_is_installed
+    # Execute only on main host and skip execution on addhosts.
     - __sap_hana_install_fact_is_main_host
   block:
 
@@ -63,11 +64,6 @@
   ansible.builtin.include_tasks:
     file: post_tasks/hdbuserstore.yml
 
-- name: SAP HANA - Install - Post-Tasks - Firewall
-  ansible.builtin.include_tasks:
-    file: post_tasks/firewall.yml
-  when: sap_hana_install_update_firewall
-
 - name: SAP HANA - Install - Post-Tasks - SELinux
   ansible.builtin.include_tasks:
     file: post_tasks/selinux.yml
@@ -78,5 +74,8 @@
     file: post_tasks/fapolicyd.yml
   when:
     # Ensure fapolicyd is checked only on supported systems.
-    - ansible_os_family == "RedHat"
+    - ansible_facts['os_family'] == "RedHat"
     - __sap_hana_install_configure_fapolicyd
+    # Added to ensure that fapolicyd is configured only on new installations
+    # to avoid trusting potentially compromised files in existing installation.
+    - not __sap_hana_install_fact_is_installed
